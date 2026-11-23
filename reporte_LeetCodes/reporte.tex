@@ -1,10 +1,28 @@
 \documentclass[12pt, a4paper]{article}
 
 \usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
 \usepackage{geometry} 
 \usepackage{graphicx}     
 \usepackage{float}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{xcolor}
 \geometry{margin=2.5cm}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numbersep=6pt,
+    showstringspaces=false,
+    tabsize=4,
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{orange!70!black}
+}
 
 \title{\textbf{Reporte LeetCodes}}
 \author{García Rayón Dylan Osvaldo\\
@@ -47,6 +65,30 @@ O(n log S), donde n es el número de paquetes en el arreglo y S es la diferencia
 O(1). El algoritmo opera exclusivamente utilizando variables primitivas de control para los apuntadores del rango (low, high, mid) y contadores locales durante la simulación de los días,
 sin requerir estructuras de datos auxiliares ni memoria adicional.
 
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def shipWithinDays(weights: list[int], days: int) -> int:
+    low, high = max(weights), sum(weights)
+
+    def can_ship(capacity: int) -> bool:
+        used_days = 1
+        current_load = 0
+        for w in weights:
+            if current_load + w > capacity:
+                used_days += 1
+                current_load = 0
+            current_load += w
+        return used_days <= days
+
+    while low < high:
+        mid = low + (high - low) // 2
+        if can_ship(mid):
+            high = mid
+        else:
+            low = mid + 1
+    return low
+\end{lstlisting}
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.6\textwidth]{imagenes_leetCodes/LC1011.jpeg}
@@ -85,6 +127,19 @@ estricta.
 \subsection{Complejidad Espacial}
 O(h), donde h es la altura del árbol binario.
 
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def isValidBST(root) -> bool:
+    def validate(node, low: float, high: float) -> bool:
+        if not node:
+            return True
+        if not (low < node.val < high):
+            return False
+        return validate(node.left, low, node.val) and validate(node.right, node.val, high)
+
+    return validate(root, float("-inf"), float("inf"))
+\end{lstlisting}
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.4\textwidth]{imagenes_leetCodes/LC98.jpeg}
@@ -122,10 +177,22 @@ elementales por cada iteración.
 O(1). Al emplear una técnica de optimización de espacio basada en el almacenamiento exclusivo de las dos últimas variables de estado (descartando arreglos o tablas de tamaño n), el consumo de memoria auxiliar es completamente constante,
 independiente de la magnitud de la entrada.
 
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def climbStairs(n: int) -> int:
+    if n <= 2:
+        return n
+    prev2, prev1 = 1, 2
+    for _ in range(3, n + 1):
+        curr = prev1 + prev2
+        prev2, prev1 = prev1, curr
+    return prev1
+\end{lstlisting}
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.6\textwidth]{imagenes_leetCodes/LC70.jpeg}
-    \caption{LeetCode 1011}
+    \caption{LeetCode 70}
 \end{figure}
 
 \section{Leet Code 210}
@@ -156,10 +223,793 @@ vértice entra y sale de la cola BFS exactamente una vez, y cada arista se recor
 O(V + E). Se requiere memoria auxiliar para almacenar la estructura del grafo (lista de adyacencia de tamaño V + E), el arreglo unidimensional para los grados de entrada de tamaño V, la cola de procesamiento BFS y el arreglo de resultados finales, los cuales 
 escalan de forma lineal respecto a las dimensiones de la entrada.
 
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+from collections import deque
+
+def findOrder(numCourses: int, prerequisites: list[list[int]]) -> list[int]:
+    adj = [[] for _ in range(numCourses)]
+    in_degree = [0] * numCourses
+
+    for course, prereq in prerequisites:
+        adj[prereq].append(course)
+        in_degree[course] += 1
+
+    queue = deque([i for i in range(numCourses) if in_degree[i] == 0])
+    order = []
+
+    while queue:
+        curr = queue.popleft()
+        order.append(curr)
+        for nxt in adj[curr]:
+            in_degree[nxt] -= 1
+            if in_degree[nxt] == 0:
+                queue.append(nxt)
+
+    return order if len(order) == numCourses else []
+\end{lstlisting}
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC210.jpeg}
-    \caption{LeetCode 1011}
+    \caption{LeetCode 210}
 \end{figure}
+
+\section{LeetCode 1396}
+Implementar una clase Underground system que lleve el registro de los tiempos de viaje de los pasajeros entre distintas estaciones y que sea capaz de calcular el tiempo promedio que toma viajar en una ruta específica.
+
+\subsection{Resolución con uso de Diccionarios}
+El problema consiste en diseñar un sistema de control de transporte subterráneo capaz de registrar de manera dinámica las entradas y salidas de los pasajeros en distintas estaciones, para posteriormente calcular en cualquier momento el tiempo promedio de viaje 
+entre un par de estaciones específico.
+
+Se implementan dos diccionarios, uno de viajes activos que mapea el identificador único de cada pasajero a su estación de origen y tiempo de entrada actuales. Su invariante asegura que cada usuario en tránsito tenga exactamente un registro activo que se elimina o 
+actualiza al registrar su salida. El otro diccionario es uno de estadísticas acumuladas, que utiliza como clave una tupla compuesta por la estación de origen y la estación de destino, y almacena como valor la suma acumulada de los tiempos de viaje junto con el conteo 
+total de viajes realizados entre ambas estaciones. La invariante de este diseño garantiza que las consultas de promedios se resuelvan de forma directa a partir de los acumuladores, evitando recalcular históricos desde 0.
+
+\subsection{Optimización}
+Si se almacenaran todos los registros de viajes de manera secuencial en una lista o arreglo desordenado, cada consulta de tiempo promedio requeriría recorrer toda la estructura filtrando por estaciones, lo que degradaría el rendimiento a un costo lineal O(k) respecto al 
+número histórico de viajes k.
+
+El uso de diccionarios reduce drásticamente el costo operativo. Tanto el registro de entradas como las salidas y la consulta de promedios se ejecutan en tiempo constante promedio O(1). Al actualizar la suma y el conteo de manera incremental durante el evento de salida, la 
+función de promedio final se reduce a una de simple división aritmética de valores precalculados.
+
+\subsection{Complejidad Temporal}
+O(1) en promedio para cada una de las operaciones del sistema (el checkIn, checkOut y getAverageTime). Las operaciones de inserción, búsqueda y actualización de valores en las tablas hash operan en tiempo constante esperado gracias al cálculo directo de funciones hash sobre 
+los identificadores de usuario y las tuplas de estaciones.
+
+\subsection{Complejidad Espacial}
+O$(P + S^2)$, donde P es el número máximo de pasajeros activos en tránsito simultáneo y S es el número total de estaciones únicas registradas en el sistema. El espacio de memoria auxiliar está dominado por el almacenamiento de los viajes activos en curso (proporcional a los 
+pasajeros concurrentes P) y por el almacenamiento de las rutas únicas entre estaciones en el peor de los casos (proporcional al producto cartesiano de las estaciones, S x S).
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+class UndergroundSystem:
+    def __init__(self):
+        self.check_ins = {}   # id -> (stationName, t)
+        self.travel_stats = {}  # (startStation, endStation) -> [total_time, count]
+
+    def checkIn(self, id: int, stationName: str, t: int) -> None:
+        self.check_ins[id] = (stationName, t)
+
+    def checkOut(self, id: int, stationName: str, t: int) -> None:
+        start_station, start_time = self.check_ins.pop(id)
+        route = (start_station, stationName)
+        if route not in self.travel_stats:
+            self.travel_stats[route] = [0, 0]
+        self.travel_stats[route][0] += (t - start_time)
+        self.travel_stats[route][1] += 1
+
+    def getAverageTime(self, startStation: str, endStation: str) -> float:
+        total_time, count = self.travel_stats[(startStation, endStation)]
+        return total_time / count
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC1396.jpeg}
+    \caption{LeetCode 1396}
+\end{figure}
+
+\section{LeetCode 743}
+Se tiene una red de n nodos etiquetados del 1 al n, y una lista de tiempos de viaje como aristas dirigidas times[i] = (u, v, w), donde u es el nodo origen, v el destino y w el tiempo que tarda la señal en viajar. Si enviamos una señal desde un nodo k dado, determinar cuánto tiempo tardará en llegar a todos los nodos (o retornar -1 si es imposible).
+
+\subsection{Resolución con Algoritmo de Dijkstra}
+El problema modela el cálculo de los caminos más cortos desde un único origen hacia todos los demás vértices en un grafo dirigido con pesos positivos, donde el tiempo total requerido corresponde al máximo de los tiempos mínimos individuales alcanzados.
+
+La invariante del algoritmo de Dijkstra mantiene una cola de prioridad (Min-Heap) que almacena pares de (tiempo acumulado, nodo). En cada paso se extrae el vértice no procesado con la menor distancia acumulada conocida desde el origen k, garantizando que dicha distancia ya es óptima y definitiva.
+
+Al explorar los vecinos adyacentes de este nodo, se aplica la operación de relajación: si el tiempo acumulado hasta el nodo actual más el peso de la arista es menor que el tiempo registrado previamente para el vecino, se actualiza su distancia mínima y se inserta en la cola de prioridad.
+
+\subsection{Optimización}
+Utilizar una búsqueda en anchura estándar (BFS) no es válido porque las aristas tienen distintos pesos y el camino con menos saltos no garantiza el menor tiempo. Por otro lado, algoritmos como Bellman-Ford evaluarían todas las aristas repetidamente en un costo de $O(V \cdot E)$, lo cual resulta innecesariamente lento al no existir pesos negativos.
+
+El uso de Dijkstra apoyado en una cola de prioridad (Min-Heap) y una lista de adyacencia permite procesar los nodos en estricto orden creciente de distancia, descartando rutas subóptimas de manera temprana y evitando exploraciones redundantes.
+
+\subsection{Complejidad Temporal}
+$O(E \log V)$, donde V es el número de nodos y E es el número de aristas dirigidas. Cada arista puede provocar una inserción en la cola de prioridad, y cada operación de extracción o inserción en el montículo binario toma tiempo logarítmico respecto al número de vértices.
+
+\subsection{Complejidad Espacial}
+$O(V + E)$. Se requiere espacio lineal para almacenar la lista de adyacencia del grafo, el diccionario o arreglo de distancias mínimas de tamaño V, y la cola de prioridad que en el peor caso almacena entradas proporcionales a E.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+import heapq
+
+def networkDelayTime(times: list[list[int]], n: int, k: int) -> int:
+    adj = {i: [] for i in range(1, n + 1)}
+    for u, v, w in times:
+        adj[u].append((v, w))
+
+    min_heap = [(0, k)]
+    dist = {}
+
+    while min_heap:
+        curr_time, node = heapq.heappop(min_heap)
+        if node in dist:
+            continue
+        dist[node] = curr_time
+        for nxt, weight in adj[node]:
+            if nxt not in dist:
+                heapq.heappush(min_heap, (curr_time + weight, nxt))
+
+    if len(dist) != n:
+        return -1
+    return max(dist.values())
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC743.jpeg}
+    \caption{LeetCode 743}
+\end{figure}
+
+\section{LeetCode 198}
+Eres un ladrón profesional planeando robar casas a lo largo de una calle. Cada casa tiene una cierta cantidad de dinero guardada, pero las casas adyacentes tienen sistemas de seguridad conectados que alertarán a la policía si dos casas contiguas son robadas la misma noche. Determinar la cantidad máxima de dinero que puedes robar sin alertar a la policía.
+
+\subsection{Resolución con Programación Dinámica}
+El problema busca maximizar la suma de elementos no adyacentes en un arreglo unidimensional. La decisión óptima en cualquier casa i depende estrictamente de los estados óptimos acumulados hasta las dos casas anteriores.
+
+La invariante de la programación dinámica establece que la ganancia máxima acumulada hasta la casa i (definida como dp[i]) está determinada por la relación de recurrencia:
+$dp[i] = \max(dp[i-1], dp[i-2] + nums[i])$
+
+Esto significa que en cada paso se elige entre omitir la casa actual (conservando el máximo acumulado hasta la casa inmediata anterior) o robarla (sumando su botín al máximo acumulado hasta dos casas atrás).
+
+\subsection{Optimización}
+Evaluar todas las combinaciones posibles de casas no adyacentes mediante recursión pura o backtracking exploraría un árbol de decisiones binario de costo exponencial $O(2^n)$, recalculando múltiples veces los mismos subproblemas.
+
+La programación dinámica elimina cualquier recálculo al almacenar resultados previos en $O(n)$. Además, dado que la transición de estado solo consulta los dos valores inmediatamente anteriores, se prescinde del arreglo auxiliar completo utilizando únicamente dos variables escalares que se actualizan iterativamente.
+
+\subsection{Complejidad Temporal}
+$O(n)$, donde n es el número total de casas en la calle. El algoritmo recorre el arreglo una sola vez ejecutando comparaciones y sumas en tiempo constante por cada elemento.
+
+\subsection{Complejidad Espacial}
+$O(1)$. Al reducir la tabla de programación dinámica a dos variables de estado para mantener los máximos acumulados previos, el consumo de memoria auxiliar es completamente constante.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def rob(nums: list[int]) -> int:
+    rob1, rob2 = 0, 0
+    for n in nums:
+        new_rob = max(rob1 + n, rob2)
+        rob1 = rob2
+        rob2 = new_rob
+    return rob2
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC198.jpeg}
+    \caption{LeetCode 198}
+\end{figure}
+
+\section{LeetCode 218}
+El horizonte (skyline) de una ciudad es el contorno exterior de la silueta formada por todos los edificios cuando se ven desde la distancia. Dada la ubicación y altura de todos los edificios mediante tripletas [izquierda, derecha, altura], retornar los puntos clave que definen su horizonte.
+
+\subsection{Resolución con Barrido de Línea y Cola de Prioridad (Sweep Line)}
+El problema se resuelve descomponiendo cada edificio en dos eventos críticos sobre el eje horizontal: un evento de inicio (borde izquierdo) y un evento de fin (borde derecho), ordenados por su coordenada x.
+
+La invariante del algoritmo utiliza una cola de prioridad máxima (Max-Heap) que mantiene en todo momento las alturas de los edificios activos en la coordenada x actual. Al avanzar la línea de barrido, los inicios insertan una nueva altura en el montículo y los finales la remueven.
+
+Cada vez que la altura máxima en la cima del montículo cambia respecto a la altura previa registrada, se genera un nuevo punto clave en el contorno del horizonte, garantizando que no existan puntos consecutivos redundantes a la misma elevación.
+
+\subsection{Optimización}
+Discretizar el eje horizontal para evaluar unidad por unidad entre la coordenada mínima y máxima tendría un costo proporcional al rango numérico de las coordenadas ($O(W \cdot n)$), lo cual falla ante coordenadas muy grandes.
+
+Ordenar únicamente los $2n$ puntos críticos y gestionar los edificios activos mediante un Max-Heap permite saltar directamente entre eventos relevantes y consultar la altura dominante en tiempo logarítmico, evitando evaluar espacios vacíos o edificios completamente cubiertos.
+
+\subsection{Complejidad Temporal}
+$O(n \log n)$, donde n es el número de edificios. Ordenar los $2n$ eventos de bordes toma $O(n \log n)$, y cada edificio se inserta y elimina de la cola de prioridad exactamente una vez con un costo de $O(\log n)$ por operación.
+
+\subsection{Complejidad Espacial}
+$O(n)$. Se requiere espacio lineal para almacenar la lista de $2n$ eventos críticos, el montículo de alturas activas y la lista de puntos clave resultantes.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+import heapq
+
+def getSkyline(buildings: list[list[int]]) -> list[list[int]]:
+    events = []
+    for left, right, height in buildings:
+        events.append((left, -height, right))
+        events.append((right, 0, 0))
+    events.sort()
+
+    result = []
+    active_heap = [(0, float("inf"))]  # (-height, right)
+
+    for x, neg_h, r in events:
+        while active_heap[0][1] <= x:
+            heapq.heappop(active_heap)
+        if neg_h != 0:
+            heapq.heappush(active_heap, (neg_h, r))
+
+        curr_max_h = -active_heap[0][0]
+        if not result or result[-1][1] != curr_max_h:
+            result.append([x, curr_max_h])
+
+    return result
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC218.jpeg}
+    \caption{LeetCode 218}
+\end{figure}
+
+\section{LeetCode 226}
+Dada la raíz de un árbol binario, invertir el árbol (espejearlo horizontalmente) y retornar su raíz.
+
+\subsection{Resolución con Atravesamiento de Árboles (DFS / Recursión)}
+El problema requiere intercambiar de manera simétrica los subárboles izquierdo y derecho de todos los nodos que componen el árbol binario.
+
+La invariante recursiva (en Preorden o Postorden) establece que un árbol queda completamente invertido si y solo si los hijos izquierdo y derecho del nodo raíz son intercambiados entre sí, y recursivamente sus respectivos subárboles izquierdo y derecho también han sido invertidos.
+
+El caso base ocurre cuando se alcanza un puntero nulo, momento en el cual la recursión retorna sin realizar modificaciones.
+
+\subsection{Optimización}
+El algoritmo opera directamente sobre los punteros existentes de la estructura de datos (\textit{in-place}), evitando la creación o asignación de memoria para construir un árbol nuevo duplicado. Cada nodo es visitado y modificado exactamente una vez, alcanzando el límite inferior teórico posible para cualquier problema que requiera transformar todos los nodos de un árbol.
+
+\subsection{Complejidad Temporal}
+$O(n)$, donde n es el número total de nodos en el árbol binario, ya que cada nodo debe ser visitado una única vez para intercambiar sus referencias hijas.
+
+\subsection{Complejidad Espacial}
+$O(h)$, donde h es la altura del árbol binario, debido al espacio consumido por la pila de llamadas recursivas. En el peor caso (árbol degenerado) es $O(n)$, y en un árbol balanceado es $O(\log n)$.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def invertTree(root):
+    if not root:
+        return None
+    root.left, root.right = invertTree(root.right), invertTree(root.left)
+    return root
+\end{lstlisting}
+
+\section{LeetCode 617}
+Se dan dos árboles binarios root1 y root2. Al superponer uno sobre el otro, algunos nodos de ambos árboles se solapan mientras que otros no. Fusionar ambos árboles en uno nuevo sumando los valores de los nodos superpuestos, o tomando el nodo no nulo existente en caso contrario.
+
+\subsection{Resolución con Atravesamiento Simultáneo (DFS Preorden)}
+El problema plantea combinar estructural y aritméticamente dos árboles binarios recorriéndolos de forma sincronizada desde sus respectivas raíces.
+
+La invariante del algoritmo evalúa simultáneamente el par de nodos correspondientes (nodo1, nodo2) en la misma posición relativa. Si ambos existen, se genera o actualiza un nodo cuyo valor es la suma de ambos, y se asignan recursivamente sus hijos izquierdo y derecho fusionando los subárboles correspondientes.
+
+Si alguno de los dos nodos en la posición actual es nulo, la invariante permite retornar directamente el subárbol completo del nodo no nulo sin necesidad de seguir descendiendo por sus hijos.
+
+\subsection{Optimización}
+En lugar de recorrer y almacenar ambos árboles en arreglos intermedios para reconstruir la estructura posteriormente, el recorrido sincronizado en Preorden resuelve la fusión en una sola pasada directa. Asimismo, el corte temprano cuando uno de los punteros es nulo evita recorrer ramas enteras donde no existe solapamiento.
+
+\subsection{Complejidad Temporal}
+$O(m)$, donde m representa el número mínimo de nodos superpuestos entre ambos árboles, ya que la recursión se detiene inmediatamente en cuanto una de las ramas alcanza un nodo nulo. En el peor caso donde ambos árboles son idénticos en forma, es $O(n)$.
+
+\subsection{Complejidad Espacial}
+$O(h)$, donde h representa la altura mínima entre ambos árboles binarios, correspondiente a la profundidad máxima alcanzada por la pila de llamadas recursivas.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def mergeTrees(root1, root2):
+    if not root1:
+        return root2
+    if not root2:
+        return root1
+    root1.val += root2.val
+    root1.left = mergeTrees(root1.left, root2.left)
+    root1.right = mergeTrees(root1.right, root2.right)
+    return root1
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC617.jpeg}
+    \caption{LeetCode 617}
+\end{figure}
+
+\section{LeetCode 423}
+Dada una cadena de texto s que contiene una representación desordenada en inglés de los dígitos del 0 al 9, retornar los dígitos originales en orden ascendente.
+
+\subsection{Resolución con Conteo de Frecuencias e Identificación Única}
+El problema se resuelve explotando propiedades lexicográficas mediante el conteo de frecuencias de caracteres. Aunque las letras están mezcladas, ciertos dígitos en inglés poseen letras exclusivas que no aparecen en ningún otro número.
+
+La invariante del algoritmo comienza contabilizando la frecuencia de cada letra en la cadena de entrada. A partir de este mapa, se deducen primero las cantidades exactas de los dígitos pares mediante sus letras únicas: "z" identifica al 0 (\textit{zero}), "w" al 2 (\textit{two}), "u" al 4 (\textit{four}), "x" al 6 (\textit{six}) y "g" al 8 (\textit{eight}).
+
+Una vez descontadas las letras consumidas por estos dígitos, quedan letras que pasan a ser únicas para los dígitos impares restantes: "o" para el 1, "h" para el 3, "f" para el 5, "s" para el 7, y finalmente "i" para el 9.
+
+\subsection{Optimización}
+Intentar resolver el problema mediante backtracking o búsqueda combinatoria de anagramas sobre la cadena tendría una complejidad factorial completamente intratable para cadenas largas.
+
+Al reducir el problema a un sistema lineal triangular de frecuencias de caracteres, se elimina toda búsqueda o retroceso. Además, al conocer la cantidad exacta de cada dígito del 0 al 9, la cadena final se construye directamente iterando en orden ascendente de 0 a 9, evitando cualquier algoritmo de ordenamiento posterior.
+
+\subsection{Complejidad Temporal}
+$O(n)$, donde n es la longitud de la cadena de entrada s. El conteo inicial recorre los n caracteres una sola vez, y las deducciones de los 10 dígitos así como la construcción de la cadena final se ejecutan en tiempo lineal respecto a la entrada.
+
+\subsection{Complejidad Espacial}
+$O(1)$ de memoria auxiliar, ya que el arreglo de frecuencias de caracteres tiene un tamaño fijo de 26 posiciones (alfabeto inglés) y el arreglo de conteo de dígitos tiene un tamaño fijo de 10 posiciones, independientes de la longitud de la entrada.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+from collections import Counter
+
+def originalDigits(s: str) -> str:
+    cnt = Counter(s)
+    digits = [0] * 10
+
+    digits[0] = cnt["z"]
+    digits[2] = cnt["w"]
+    digits[4] = cnt["u"]
+    digits[6] = cnt["x"]
+    digits[8] = cnt["g"]
+
+    digits[1] = cnt["o"] - digits[0] - digits[2] - digits[4]
+    digits[3] = cnt["h"] - digits[8]
+    digits[5] = cnt["f"] - digits[4]
+    digits[7] = cnt["s"] - digits[6]
+    digits[9] = cnt["i"] - digits[5] - digits[6] - digits[8]
+
+    return "".join(str(d) * digits[d] for d in range(10))
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC423.jpeg}
+    \caption{LeetCode 423}
+\end{figure}
+
+\section{LeetCode 1971}
+Existe un grafo bidireccional con n vértices etiquetados de 0 a n - 1. Dadas las aristas del grafo, un vértice origen y un vértice destino, determinar si existe un camino válido que conecte ambos vértices.
+
+\subsection{Resolución con Búsqueda en Anchura / Profundidad (BFS o DFS)}
+El problema se reduce a verificar la conectividad entre dos nodos dentro de la misma componente conexa de un grafo no dirigido.
+
+La invariante del algoritmo parte del nodo origen e inicia una exploración sistemática (mediante una cola en BFS o recursión/pila en DFS), manteniendo un conjunto o arreglo booleano de nodos visitados para registrar qué vértices ya han sido alcanzados.
+
+En cada paso se expanden los vecinos adyacentes no visitados. Si en algún momento se alcanza el vértice destino, el algoritmo retorna verdadero de manera inmediata; si se agotan todos los nodos alcanzables sin encontrarlo, se concluye que pertenecen a componentes conexas separadas.
+
+\subsection{Optimización}
+El uso de una estructura de registro de nodos visitados evita caer en ciclos infinitos dentro de un grafo no dirigido y garantiza que ninguna arista o vértice sea explorado más de una vez. Asimismo, la terminación temprana (\textit{early exit}) detiene la exploración en cuanto se toca el nodo destino, evitando recorrer el resto del grafo innecesariamente.
+
+\subsection{Complejidad Temporal}
+$O(V + E)$, donde V es el número de vértices y E el número de aristas. En el peor de los casos (cuando el destino no es alcanzable o es el último nodo explorado), se construye la lista de adyacencia y se visita cada vértice y arista de la componente conexa una sola vez.
+
+\subsection{Complejidad Espacial}
+$O(V + E)$. Se requiere memoria lineal para representar el grafo mediante listas de adyacencia, almacenar el arreglo de estados visitados de tamaño V y mantener la cola o pila de exploración.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+from collections import deque
+
+def validPath(n: int, edges: list[list[int]], source: int, destination: int) -> bool:
+    if source == destination:
+        return True
+
+    adj = [[] for _ in range(n)]
+    for u, v in edges:
+        adj[u].append(v)
+        adj[v].append(u)
+
+    visited = {source}
+    queue = deque([source])
+
+    while queue:
+        curr = queue.popleft()
+        if curr == destination:
+            return True
+        for nxt in adj[curr]:
+            if nxt not in visited:
+                visited.add(nxt)
+                queue.append(nxt)
+
+    return False
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC1971.jpeg}
+    \caption{LeetCode 1971}
+\end{figure}
+
+\section{LeetCode 236}
+Dado un árbol binario, encontrar el ancestro común más bajo (LCA) de dos nodos dados p y q dentro del árbol.
+
+\subsection{Resolución con Atravesamiento en Postorden (DFS)}
+El problema busca el nodo más profundo en el árbol que tiene tanto a p como a q como descendientes (permitiendo que un nodo sea descendiente de sí mismo).
+
+La invariante del recorrido en Postorden evalúa primero los subárboles izquierdo y derecho antes de procesar el nodo raíz actual. Si el nodo actual es nulo, o coincide directamente con p o q, se retorna dicho nodo hacia arriba en la llamada recursiva.
+
+Al recibir las respuestas de ambos subárboles: si tanto la llamada izquierda como la derecha retornan un nodo no nulo, significa que p y q se encuentran en ramas opuestas, por lo que el nodo actual es el ancestro común más bajo. Si solo uno de los lados retorna un nodo no nulo, se propaga ese resultado hacia niveles superiores.
+
+\subsection{Optimización}
+Almacenar las rutas completas desde la raíz hasta p y hasta q para luego compararlas requeriría estructuras auxiliares adicionales y múltiples pasadas sobre el árbol. El enfoque en Postorden resuelve el problema en una única pasada ascendente sin almacenar rutas explícitas, propagando únicamente las referencias relevantes a través de los valores de retorno de la recursión.
+
+\subsection{Complejidad Temporal}
+$O(n)$, donde n es el número total de nodos del árbol binario. En el peor de los casos se visita cada nodo una única vez.
+
+\subsection{Complejidad Espacial}
+$O(h)$, donde h es la altura del árbol binario, correspondiente a la profundidad máxima de la pila de llamadas recursivas ($O(n)$ en el peor caso desbalanceado y $O(\log n)$ en un árbol balanceado).
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def lowestCommonAncestor(root, p, q):
+    if not root or root == p or root == q:
+        return root
+
+    left = lowestCommonAncestor(root.left, p, q)
+    right = lowestCommonAncestor(root.right, p, q)
+
+    if left and right:
+        return root
+    return left if left else right
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC236.jpeg}
+    \caption{LeetCode 236}
+\end{figure}
+
+\section{LeetCode 200}
+Dada una cuadrícula binaria bidimensional de tamaño m x n que representa un mapa de '1's (tierra) y '0's (agua), retornar el número total de islas existentes (regiones de tierra conectadas horizontal o verticalmente).
+
+\subsection{Resolución con Exploración de Componentes Conexas (DFS / BFS en Matriz)}
+El problema modela una matriz como un grafo implícito donde cada celda con valor '1' es un vértice conectado a sus cuatro vecinos ortogonales (arriba, abajo, izquierda, derecha). Contar islas equivale a contar el número de componentes conexas de tierra.
+
+La invariante del algoritmo recorre secuencialmente cada celda de la matriz. Cada vez que se encuentra una celda de tierra ('1') no explorada, se incrementa el contador de islas y se dispara una búsqueda (DFS o BFS) que recorre toda la extensión conectada de esa isla.
+
+Durante la exploración, cada celda visitada se marca como agua ('0') o en una matriz de visitados, asegurando que toda la isla quede neutralizada y no vuelva a ser contabilizada en iteraciones posteriores del recorrido principal.
+
+\subsection{Optimización}
+Al modificar el estado de las celdas de tierra visitadas directamente en la matriz de entrada (hundiendo la isla visitada al cambiar '1' por '0'), se evita asignar memoria extra para una matriz booleana de visitados de tamaño $m \times n$, garantizando al mismo tiempo que cada celda sea procesada un número constante de veces.
+
+\subsection{Complejidad Temporal}
+$O(M \cdot N)$, donde M es el número de filas y N es el número de columnas de la cuadrícula. Aunque existe un bucle doble acompañado de llamadas recursivas o de cola, cada celda de la matriz se visita a lo sumo un número constante de veces (una vez en el bucle principal y una vez durante la expansión de su isla).
+
+\subsection{Complejidad Espacial}
+$O(M \cdot N)$ en el peor de los casos (cuando toda la cuadrícula está cubierta de tierra), debido a la profundidad máxima de la pila de recursión en DFS o el tamaño máximo de la cola en BFS.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def numIslands(grid: list[list[str]]) -> int:
+    if not grid:
+        return 0
+    rows, cols = len(grid), len(grid[0])
+    islands = 0
+
+    def dfs(r: int, c: int) -> None:
+        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] != "1":
+            return
+        grid[r][c] = "0"
+        dfs(r + 1, c)
+        dfs(r - 1, c)
+        dfs(r, c + 1)
+        dfs(r, c - 1)
+
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "1":
+                islands += 1
+                dfs(r, c)
+
+    return islands
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC200.jpeg}
+    \caption{LeetCode 200}
+\end{figure}
+
+\section{LeetCode 238}
+Dado un arreglo entero nums, retornar un arreglo answer tal que answer[i] sea igual al producto de todos los elementos de nums excepto nums[i], sin utilizar la operación de división y en tiempo lineal.
+
+\subsection{Resolución con Productos de Prefijos y Sufijos}
+El problema requiere calcular el producto excluyendo el elemento actual sin recurrir a la división (lo cual fallaría ante elementos iguales a cero y está prohibido por el enunciado).
+
+La invariante del algoritmo descompone el producto deseado para cualquier posición i en dos partes independientes: el producto acumulado de todos los elementos situados estrictamente a su izquierda (prefijo) y el producto acumulado de todos los elementos situados estrictamente a su derecha (sufijo).
+
+En una primera pasada de izquierda a derecha, se almacena directamente en el arreglo de salida el producto acumulado de los prefijos para cada índice. En una segunda pasada de derecha a izquierda, se mantiene una variable acumuladora para los sufijos que multiplica cada posición del arreglo de salida por el producto de los elementos a su derecha.
+
+\subsection{Optimización}
+Un enfoque de fuerza bruta que calcule el producto para cada posición recorriendo el resto del arreglo tomaría tiempo cuadrático $O(n^2)$. Por otro lado, crear dos arreglos auxiliares separados para prefijos y sufijos consumiría memoria extra $O(n)$.
+
+Al reutilizar directamente el arreglo de salida `answer` para almacenar los prefijos y aplicar los sufijos sobre la marcha con una única variable escalar, se logra una ejecución lineal estricta con consumo mínimo de memoria auxiliar.
+
+\subsection{Complejidad Temporal}
+$O(n)$, donde n es la longitud del arreglo de entrada. El algoritmo ejecuta exactamente dos recorridos lineales secuenciales e independientes sobre el arreglo.
+
+\subsection{Complejidad Espacial}
+$O(1)$ de espacio auxiliar adicional (sin contar el arreglo de salida requerido por el problema), ya que solo se emplea una variable escalar para acumular el producto de los sufijos durante el segundo recorrido.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def productExceptSelf(nums: list[int]) -> list[int]:
+    n = len(nums)
+    answer = [1] * n
+
+    prefix = 1
+    for i in range(n):
+        answer[i] = prefix
+        prefix *= nums[i]
+
+    suffix = 1
+    for i in range(n - 1, -1, -1):
+        answer[i] *= suffix
+        suffix *= nums[i]
+
+    return answer
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{imagenes_leetCodes/LC238.jpeg}
+    \caption{LeetCode 238}
+\end{figure}
+
+\section{LeetCode 148}
+Dada la cabeza de una lista enlazada, ordenar la lista en orden ascendente y retornar su nueva cabeza.
+
+\subsection{Resolución con Ordenamiento por Mezcla (Merge Sort)}
+El problema consiste en ordenar una lista enlazada respetando sus punteros de enlace sin recurrir a estructuras contiguas adicionales.
+
+La invariante de \textit{Merge Sort} sobre listas enlazadas divide la lista en dos mitades aproximadamente iguales utilizando punteros lento y rápido (\textit{slow} y \textit{fast}), ordena recursivamente cada sublista hasta llegar a casos base de longitud 0 o 1, y finalmente fusiona ambos subconjuntos ya ordenados reajustando los punteros \texttt{next}.
+
+En cada paso de fusión se compara el valor actual de cada sublista y se enlaza el nodo menor al resultado acumulado, garantizando que la sublista resultante mantenga el orden ascendente en todo momento.
+
+\subsection{Optimización}
+Algoritmos cuadráticos como \textit{Insertion Sort} o \textit{Selection Sort} degradan su tiempo a $\mathcal{O}(n^2)$ en listas grandes o parcialmente desordenadas. Por su parte, \textit{Quicksort} en listas enlazadas sufre de particiones desbalanceadas si no se eligen buenos pivotes y presenta peor localidad de caché que en arreglos.
+
+\textit{Merge Sort} garantiza una complejidad temporal $\mathcal{O}(n \log n)$ incluso en el peor de los casos y se adapta de forma natural a las listas enlazadas porque dividir y fusionar nodos consiste únicamente en reasignar punteros sin desplazar bloques contiguos de memoria.
+
+\subsection{Complejidad Temporal}
+$\mathcal{O}(n \log n)$, donde $n$ es el número de nodos en la lista enlazada. Dividir la lista a la mitad toma $\mathcal{O}(\log n)$ niveles de recursión, y en cada nivel la búsqueda del punto medio y la fusión lineal procesan en conjunto los $n$ nodos en tiempo $\mathcal{O}(n)$.
+
+\subsection{Complejidad Espacial}
+$\mathcal{O}(\log n)$ considerando la profundidad máxima de la pila de llamadas recursivas al dividir sucesivamente la lista en mitades, sin requerir arreglos auxiliares de tamaño $n$ para reordenar los valores.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def sortList(head):
+    if not head or not head.next:
+        return head
+
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+
+    mid = slow.next
+    slow.next = None
+
+    left = sortList(head)
+    right = sortList(mid)
+
+    return merge_lists(left, right)
+
+def merge_lists(l1, l2):
+    dummy = tail = type("Node", (), {"val": 0, "next": None})()
+    while l1 and l2:
+        if l1.val <= l2.val:
+            tail.next = l1
+            l1 = l1.next
+        else:
+            tail.next = l2
+            l2 = l2.next
+        tail = tail.next
+    tail.next = l1 if l1 else l2
+    return dummy.next
+\end{lstlisting}
+
+\section{LeetCode 175}
+Dadas dos tablas, \texttt{Person} y \texttt{Address}, reportar el nombre, apellido, ciudad y estado de cada persona presente en \texttt{Person}. Si la dirección de una persona no existe en \texttt{Address}, reportar \texttt{NULL} en esos campos.
+
+\subsection{Resolución con Combinación Externa Izquierda (Left Join / Hash Lookup)}
+El problema consiste en correlacionar registros de una entidad principal (\texttt{Person}) con información opcional de una entidad secundaria (\texttt{Address}) mediante una clave compartida (\texttt{personId}), preservando todas las filas de la tabla izquierda.
+
+La invariante de la operación establece que cada registro de \texttt{Person} debe aparecer al menos una vez en el resultado final: si existe una coincidencia por \texttt{personId} en \texttt{Address}, se proyectan sus atributos de ubicación; si no existe correspondencia, los campos faltantes se completan con valores nulos.
+
+A nivel de estructuras de datos o motores de consulta, indexar o agrupar \texttt{Address} por \texttt{personId} (mediante una tabla hash o índice) permite emparejar cada persona con su dirección sin necesidad de escanear toda la tabla secundaria por cada registro.
+
+\subsection{Optimización}
+Realizar un producto cartesiano o un escaneo anidado sin índice compararía cada fila de \texttt{Person} con todas las filas de \texttt{Address}, generando un costo cuadrático $\mathcal{O}(p \cdot a)$ innecesario. Asimismo, usar un \textit{Inner Join} descartaría a las personas sin dirección, violando la especificación del problema.
+
+El emparejamiento mediante \textit{Left Join} apoyado en acceso directo por clave (\textit{hash join} o índice por \texttt{personId}) resuelve la asociación en tiempo lineal respecto al tamaño de las tablas y garantiza la conservación íntegra de los registros de \texttt{Person}.
+
+\subsection{Complejidad Temporal}
+$\mathcal{O}(p + a)$, donde $p$ es el número de registros en \texttt{Person} y $a$ es el número de registros en \texttt{Address} (asumiendo acceso en tiempo constante promedio por clave mediante tabla hash o índice).
+
+\subsection{Complejidad Espacial}
+$\mathcal{O}(p + a)$ para almacenar las estructuras auxiliares de asociación/índice y el conjunto de resultados proyectados.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=SQL]
+SELECT
+    p.firstName,
+    p.lastName,
+    a.city,
+    a.state
+FROM Person p
+LEFT JOIN Address a
+    ON p.personId = a.personId;
+\end{lstlisting}
+
+\section{LeetCode 253}
+Dado un arreglo de intervalos de reuniones \texttt{intervals} donde cada elemento representa \texttt{[inicio, fin]}, determinar el número mínimo de salas de juntas requeridas para realizar todas las reuniones sin solapamientos.
+
+\subsection{Resolución con Ordenamiento y Cola de Prioridad (Min-Heap)}
+El problema equivale a encontrar el máximo número de reuniones simultáneas que coinciden en algún instante de tiempo.
+
+La invariante del algoritmo ordena primero todos los intervalos en orden ascendente según su tiempo de inicio (\texttt{inicio}). Se utiliza un montículo mínimo (\textit{Min-Heap}) que almacena los tiempos de finalización (\texttt{fin}) de las reuniones que están ocupando una sala actualmente.
+
+Al procesar cada nueva reunión, se compara su tiempo de \texttt{inicio} con la menor hora de \texttt{fin} en la cima del \textit{Min-Heap}: si la reunión más próxima a terminar ya concluyó ($\text{fin}_{\min} <= \text{inicio}_{\text{actual}}$), se libera esa sala extrayéndola del montículo antes de insertar el \texttt{fin} de la reunión actual. El tamaño del \textit{Min-Heap} refleja en cada paso las salas activas necesarias, y su máximo alcanzado corresponde a la respuesta.
+
+\subsection{Optimización}
+Comparar cada par de intervalos entre sí para detectar superposiciones requeriría $\mathcal{O}(n^2)$ evaluaciones, y simular minuto a minuto dependería del rango numérico de las horas y no del número de reuniones.
+
+Ordenar por inicio y mantener únicamente los tiempos de fin activos en un \textit{Min-Heap} permite identificar en $\mathcal{O}(\log n)$ si alguna sala se desocupa antes de asignar una nueva, logrando una solución voraz (\textit{greedy}) óptima y exacta.
+
+\subsection{Complejidad Temporal}
+$\mathcal{O}(n \log n)$, donde $n$ es el número de reuniones. Ordenar los $n$ intervalos toma $\mathcal{O}(n \log n)$ y, en el peor de los casos, cada reunión se inserta y extrae del \textit{Min-Heap} una vez con un costo de $\mathcal{O}(\log n)$ por operación.
+
+\subsection{Complejidad Espacial}
+$\mathcal{O}(n)$, ya que el \textit{Min-Heap} puede almacenar hasta $n$ tiempos de finalización cuando todas las reuniones se solapan simultáneamente.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+import heapq
+
+def minMeetingRooms(intervals: list[list[int]]) -> int:
+    if not intervals:
+        return 0
+
+    intervals.sort(key=lambda x: x[0])
+    rooms_heap = []
+
+    for start, end in intervals:
+        if rooms_heap and rooms_heap[0] <= start:
+            heapq.heappop(rooms_heap)
+        heapq.heappush(rooms_heap, end)
+
+    return len(rooms_heap)
+\end{lstlisting}
+
+\section{LeetCode 322}
+Dado un arreglo entero \texttt{coins} que representa denominaciones de monedas y un monto total \texttt{amount}, retornar el menor número de monedas necesarias para completar ese monto (o \texttt{-1} si no es posible formarlo).
+
+\subsection{Resolución con Programación Dinámica (\textit{Bottom-Up})}
+El problema es una variante clásica de cambio de monedas (\textit{Coin Change}) con subestructura óptima y subproblemas superpuestos.
+
+La invariante de la programación dinámica define \texttt{dp[x]} como la cantidad mínima de monedas necesarias para formar el monto $x$, inicializando \texttt{dp[0] = 0} y el resto de las posiciones con un valor centinela grande (como $\text{amount} + 1$, que actúa como infinito).
+
+Para cada monto $x$ desde $1$ hasta \texttt{amount}, se evalúa cada moneda \texttt{c} en \texttt{coins} tal que $c \le x$: si se utiliza la moneda \texttt{c}, el estado se actualiza mediante la recurrencia:
+$\text{dp}[x] = \min(\text{dp}[x],\, \text{dp}[x - c] + 1)$
+
+Al finalizar el recorrido, si \texttt{dp[amount]} sigue siendo mayor que \texttt{amount}, no existe combinación válida y se retorna \texttt{-1}.
+
+\subsection{Optimización}
+Un enfoque voraz (\textit{greedy}) que tome siempre la moneda de mayor denominación no es correcto en sistemas monetarios arbitrarios (por ejemplo, monedas $[1, 3, 4]$ para formar $6$), y la recursión pura sin memorización explora un árbol exponencial con recálculo repetido de submontos.
+
+La programación dinámica \textit{bottom-up} calcula cada submonto de forma incremental una sola vez, garantizando el mínimo global exacto para cualquier conjunto de denominaciones.
+
+\subsection{Complejidad Temporal}
+$\mathcal{O}(\text{amount} \cdot m)$, donde $\text{amount}$ es el monto objetivo y $m$ es el número de denominaciones de monedas disponibles. Se evalúan $\text{amount}$ estados y en cada uno se iteran hasta $m$ monedas en tiempo constante.
+
+\subsection{Complejidad Espacial}
+$\mathcal{O}(\text{amount})$, debido al arreglo unidimensional \texttt{dp} de tamaño $\text{amount} + 1$ utilizado para almacenar los mínimos de cada subproblema.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def coinChange(coins: list[int], amount: int) -> int:
+    inf = amount + 1
+    dp = [inf] * (amount + 1)
+    dp[0] = 0
+
+    for x in range(1, amount + 1):
+        for c in coins:
+            if c <= x:
+                dp[x] = min(dp[x], dp[x - c] + 1)
+
+    return dp[amount] if dp[amount] <= amount else -1
+\end{lstlisting}
+
+\section{LeetCode 1042}
+Se tienen $n$ jardines etiquetados del $1$ al $n$ y un arreglo de caminos bidireccionales \texttt{paths[i] = [u, v]} que conectan el jardín $u$ con el jardín $v$. Existen $4$ tipos de flores y se pide asignar un tipo de flor (del $1$ al $4$) a cada jardín de modo que dos jardines conectados directamente no tengan el mismo tipo de flor (garantizando que cada jardín tiene a lo más $3$ vecinos).
+
+\subsection{Resolución con Coloreo Voraz de Grafos (\textit{Greedy Coloring})}
+El problema corresponde a colorear los vértices de un grafo no dirigido con $4$ colores (flores $1$ a $4$) de manera que vértices adyacentes no compartan color.
+
+La invariante del algoritmo aprovecha la restricción del enunciado de que cada jardín tiene como máximo $3$ conexiones directas. Al recorrer cada jardín $i$ de $1$ a $n$, se revisan los tipos de flores ya asignados a sus vecinos adyacentes; como hay a lo más $3$ vecinos y $4$ tipos de flores disponibles, por el principio del palomar siempre existe al menos un tipo de flor libre para asignar al jardín actual.
+
+Se marca el tipo de flor elegido en el arreglo de respuestas del jardín $i$ y se avanza al siguiente vértice sin necesidad de retroceder.
+
+\subsection{Optimización}
+Aplicar \textit{backtracking} exhaustivo para probar combinaciones de flores exploraría un espacio de búsqueda exponencial $\mathcal{O}(4^n)$ innecesario.
+
+Dado que el grado máximo de cualquier vértice es a lo más $3$ y disponemos de $4$ opciones, nunca se produce un bloqueo en la asignación de colores, permitiendo una decisión voraz directa en una sola pasada sin retrocesos.
+
+\subsection{Complejidad Temporal}
+$\mathcal{O}(V + E)$, donde $V = n$ es el número de jardines y $E$ es el número de caminos. Construir la lista de adyacencia toma $\mathcal{O}(V + E)$, y asignar la flor a cada jardín revisa únicamente sus vecinos (cuyo número está acotado a lo más por $3$, es decir, $\mathcal{O}(1)$ por nodo), resultando en tiempo lineal total.
+
+\subsection{Complejidad Espacial}
+$\mathcal{O}(V + E)$ para almacenar la lista de adyacencia de los jardines y el arreglo de asignación de flores de tamaño $V$.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def gardenNoAdj(n: int, paths: list[list[int]]) -> list[int]:
+    adj = [[] for _ in range(n + 1)]
+    for u, v in paths:
+        adj[u].append(v)
+        adj[v].append(u)
+
+    answer = [0] * n
+    for garden in range(1, n + 1):
+        used_flowers = {answer[neighbor - 1] for neighbor in adj[garden] if answer[neighbor - 1] != 0}
+        for flower in range(1, 5):
+            if flower not in used_flowers:
+                answer[garden - 1] = flower
+                break
+
+    return answer
+\end{lstlisting}
+
+\section{LeetCode 33}
+Dado un arreglo entero \texttt{nums} ordenado en orden ascendente (con valores distintos) que ha sido rotado en un índice pivote desconocido, y un valor objetivo \texttt{target}, retornar el índice de \texttt{target} si se encuentra en el arreglo, o \texttt{-1} en caso contrario, en tiempo de ejecución logarítmico.
+
+\subsection{Resolución con Búsqueda Binaria Modificada}
+El problema requiere localizar un elemento en un arreglo que conserva un ordenamiento parcial: al haber sido rotado en un solo punto, cualquier división por la mitad garantiza que al menos una de las dos mitades (izquierda o derecha) se mantenga completamente ordenada de forma ascendente.
+
+La invariante del algoritmo evalúa en cada iteración el punto medio \texttt{mid} y determina cuál de las dos mitades está estrictamente ordenada comparando \texttt{nums[low]} con \texttt{nums[mid]}. Si la mitad izquierda está ordenada ($nums[low] <= nums[mid]$), se verifica si el \texttt{target} cae dentro de ese rango acotado; de ser así, se descarta la mitad derecha, y en caso contrario se busca en la mitad derecha. Si la mitad ordenada es la derecha, se aplica la misma lógica simétrica sobre sus extremos.
+
+De esta manera, cada comparación permite descartar de forma segura la mitad del espacio de búsqueda actual sin perder el elemento objetivo.
+
+\subsection{Optimización}
+Realizar una búsqueda lineal secuencial desde el inicio hasta el final del arreglo ignoraría la propiedad de ordenamiento parcial y degradaría el rendimiento a un costo lineal $O(n)$, incumpliendo la restricción del problema. Asimismo, buscar primero el punto de rotación y luego ejecutar una búsqueda binaria requeriría dos pasadas separadas.
+
+La búsqueda binaria modificada identifica el segmento ordenado y reduce el intervalo de búsqueda a la mitad en una sola pasada directa, logrando la cota logarítmica óptima.
+
+\subsection{Complejidad Temporal}
+$O(\log n)$, donde $n$ es el número de elementos en el arreglo \texttt{nums}. En cada iteración se descarta exactamente la mitad del espacio de búsqueda restante mediante comparaciones en tiempo constante.
+
+\subsection{Complejidad Espacial}
+$O(1)$. El algoritmo opera de forma iterativa utilizando únicamente tres apuntadores escalares (\texttt{low}, \texttt{high} y \texttt{mid}), sin requerir memoria auxiliar adicional.
+
+\subsection{Solución en Código}
+\begin{lstlisting}[language=Python]
+def search(nums: list[int], target: int) -> int:
+    low, high = 0, len(nums) - 1
+
+    while low <= high:
+        mid = low + (high - low) // 2
+        if nums[mid] == target:
+            return mid
+
+        if nums[low] <= nums[mid]:
+            if nums[low] <= target < nums[mid]:
+                high = mid - 1
+            else:
+                low = mid + 1
+        else:
+            if nums[mid] < target <= nums[high]:
+                low = mid + 1
+            else:
+                high = mid - 1
+
+    return -1
+\end{lstlisting}
 
 \end{document}
