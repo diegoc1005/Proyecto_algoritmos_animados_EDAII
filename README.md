@@ -152,15 +152,3 @@ Mientras que *Merge Sort* requiere múltiples pasadas de fusión comparando llav
 * **Concepto Clave:** *El dilema del almacenamiento en servidores: máxima velocidad/capacidad vs supervivencia ante fallas físicas.*
 * **RAID 0 (*Striping*):** Intercala los bloques entre el Disco 0 (pares) y el Disco 1 (impares) mediante `disco = i mod 2`. Duplica la velocidad de transferencia y aprovecha el $100\%$ de la capacidad combinada, pero **no tiene redundancia**: si el Disco 1 falla, se pierde la mitad de los bloques y el archivo queda corrupto.
 * **RAID 1 (*Mirroring*):** Escribe cada bloque de forma idéntica tanto en el Disco 0 como en el Disco 1 (Espejo). La capacidad útil es del $50\%$, pero ofrece **tolerancia total al fallo de un disco** (*failover* automático al disco sobreviviente).
-
----
-
-### Resumen para el Examen / Preguntas del Profesor
-
-| Pregunta del Profesor | Respuesta Clave |
-| :--- | :--- |
-| **¿En qué consiste la Mezcla de 2 Vías Externa?** | En combinar dos archivos o tramos previamente ordenados ($F_1$ y $F_2$) hacia un archivo de salida ($F_0$) leyendo secuencialmente mediante dos punteros y vaciando el remanente al final. |
-| **¿Por qué la Mezcla de 2 Vías requiere $\mathcal{O}(N)$ comparaciones?** | Porque en cada comparación se coloca al menos un elemento en su posición definitiva en la salida, y cada elemento se evalúa a lo sumo una vez por pasada. |
-| **¿Por qué en Ordenamiento por Cubetas la Fase 3 (Concatenación) no hace comparaciones entre cubetas?** | Porque las cubetas particionan el dominio en intervalos disjuntos y estrictamente crecientes ($B_0 < B_1 < \dots < B_{K-1}$); una vez ordenada cada cubeta en RAM, basta con adjuntarlas en orden. |
-| **¿Qué ventaja tiene un Índice Denso frente al Escaneo Secuencial?** | El escaneo requiere recorrer en promedio $N/2$ registros en disco; el índice denso busca en RAM con Búsqueda Binaria $\mathcal{O}(\log N)$ y realiza una única operación de E/S al offset exacto. |
-| **¿Qué diferencia crítica existe entre RAID 0 y RAID 1 cuando se avería un disco?** | En **RAID 0 (Striping)** se pierden todos los bloques alojados en ese disco y el archivo queda irrecuperable; en **RAID 1 (Mirroring)** la controladora redirige las lecturas al disco espejo sobreviviente sin perder datos. |
